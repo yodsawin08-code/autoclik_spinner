@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autoclik Spinner: Final Cut</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;900&family=Orbitron:wght@500;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root { --primary: #FFCC00; --dark: #000; --accent: #FF3300; }
+        
+        body { 
+            background: #000; color: #fff; font-family: 'Kanit', sans-serif; 
+            margin: 0; display: flex; height: 100vh; overflow: hidden;
+            background-image: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.8)), url('main_bg.jpg');
+            background-size: cover; background-position: center;
+            transition: all 0.5s ease;
+        }
+
+        /* --- Sidebar --- */
+        .sidebar { 
+            width: 320px; background: rgba(0, 0, 0, 0.9); 
+            border-right: 2px solid var(--primary); padding: 20px; 
+            display: flex; flex-direction: column; gap: 10px; z-index: 100;
+            transition: margin-left 0.5s ease;
+        }
+        body.presentation-mode .sidebar { margin-left: -350px; }
+        
+        textarea { width: 100%; height: 100px; background: #222; color: var(--primary); border: 1px solid #444; padding: 10px; border-radius: 5px; font-size: 12px; resize: none; }
+        .winner-list { flex-grow: 1; overflow-y: auto; border-top: 1px solid #333; margin-top: 10px; }
+        .winner-item { color: #fff; font-size: 0.9rem; padding: 5px 0; border-bottom: 1px solid #333; }
+
+        /* --- Main Stage --- */
+        .stage { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; width: 100%; }
+        
+        /* Logo Autoclik (ขวาบน) */
+        .brand-logo { 
+            position: absolute; top: 40px; right: 50px;
+            width: 200px; filter: drop-shadow(0 0 15px rgba(255, 204, 0, 0.6)); z-index: 50;
+        }
+
+        /* ACG Logo (ซ้ายบน) */
+        .acg-logo {
+            position: absolute; top: 40px; left: 50px;
+            width: 180px; filter: drop-shadow(0 0 10px rgba(0,0,0,0.5)); z-index: 50;
+        }
+
+        /* Gauge */
+        .gauge-container {
+            position: relative; width: 500px; height: 500px;
+            background-image: url('pattern.png');
+            background-size: contain; background-repeat: no-repeat; background-position: center;
+            border-radius: 50%;
+            box-shadow: 0 0 60px rgba(0,0,0,0.8), inset 0 0 40px rgba(0,0,0,0.5);
+        }
+        .needle { 
+            position: absolute; width: 6px; height: 180px; 
+            background: linear-gradient(to top, var(--accent) 50%, #fff 100%); 
+            top: 50%; left: 50%; transform-origin: bottom center; 
+            transform: translate(-50%, -100%) rotate(-120deg);
+            z-index: 10; border-radius: 50px 50px 0 0; 
+            filter: drop-shadow(0 0 8px var(--accent));
+            transition: transform 0.1s linear; 
+        }
+        .center-cap { 
+            width: 46px; height: 46px; background: #111; border: 3px solid var(--primary); 
+            border-radius: 50%; position: absolute; top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); z-index: 11; box-shadow: 0 0 15px rgba(255,204,0,0.6);
+        }
+
+        /* Odometer */
+        .odometer-box {
+            margin-top: -60px; background: #000; border: 4px solid #333; border-radius: 10px;
+            padding: 10px 30px; min-width: 450px; text-align: center;
+            box-shadow: inset 0 0 30px rgba(0,0,0,1), 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 20; position: relative; overflow: hidden;
+        }
+        .odometer-label { color: #666; font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 5px; }
+        
+        #display-name {
+            font-family: 'Orbitron', monospace; font-size: 3rem; font-weight: 900; color: #fff;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5); white-space: nowrap; height: 70px; line-height: 70px;
+            transition: filter 0.2s;
+        }
+        .blur-fast { filter: blur(3px); opacity: 0.8; transform: scale(1.02); }
+
+        /* Controls */
+        .btn-main {
+            margin-top: 30px; padding: 20px 60px; border-radius: 50px; border: none;
+            font-size: 1.8rem; font-weight: 900; text-transform: uppercase; cursor: pointer;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5); font-family: 'Kanit';
+        }
+        .btn-start { background: var(--primary); color: #000; box-shadow: 0 0 20px var(--primary); }
+        .btn-stop { background: var(--accent); color: #fff; display: none; box-shadow: 0 0 20px var(--accent); }
+        
+        /* Buttons Corner */
+        .corner-btn {
+            position: fixed; bottom: 20px;
+            background: rgba(0,0,0,0.5); color: #fff;
+            border: 1px solid #444; padding: 10px; border-radius: 10px;
+            cursor: pointer; z-index: 200; transition: 0.3s; font-family: 'Kanit';
+            display: flex; align-items: center; justify-content: center; width: 50px; height: 50px; font-size: 1.2rem;
+        }
+        .corner-btn:hover { background: var(--primary); color: #000; border-color: var(--primary); }
+        
+        .btn-mute { left: 20px; }
+        .btn-fullscreen { right: 20px; width: auto; padding: 0 20px; }
+
+        body.presentation-mode .corner-btn { opacity: 0.3; }
+        body.presentation-mode .corner-btn:hover { opacity: 1; }
+
+        #flash-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; opacity: 0; pointer-events: none; z-index: 999; }
+        @keyframes flashAnim { 0% { opacity: 0; } 10% { opacity: 1; } 100% { opacity: 0; } }
+    </style>
+</head>
+<body>
+
+    <div id="flash-overlay"></div>
+    
+    <button class="corner-btn btn-mute" onclick="toggleMute()" title="Mute Sound">🔊</button>
+    <button class="corner-btn btn-fullscreen" onclick="togglePresentationMode()">⛶ FULLSCREEN</button>
+
+    <div class="sidebar">
+        <h3 style="color:var(--primary); margin:0;">SETUP</h3>
+        <textarea id="name-input" placeholder="วางรายชื่อที่นี่..."></textarea>
+        <div style="font-size:0.8rem; color:#888;">Remaining: <span id="count">0</span></div>
+        <hr style="border-color:#333; width:100%;">
+        <div style="font-size:0.9rem; color:#fff;">HISTORY</div>
+        <div class="winner-list" id="history"></div>
+    </div>
+
+    <div class="stage">
+        <img src="logo2.jpeg" class="acg-logo" alt="ACG">
+        <img src="logo.jpg" class="brand-logo" alt="Autoclik" onerror="this.src='logo.png';">
+        
+        <div class="gauge-container">
+            <div class="needle" id="needle"></div>
+            <div class="center-cap"></div>
+        </div>
+        <div class="odometer-box">
+            <div class="odometer-label">LUCKY DRAW ODOMETER</div>
+            <div id="display-name">--- READY ---</div>
+        </div>
+        <button class="btn-main btn-start" id="btn-start" onclick="phase1RevUp()">START ENGINE</button>
+        <button class="btn-main btn-stop" id="btn-stop" onclick="phase2Drift()">BRAKE NOW</button>
+    </div>
+
+    <audio id="sfx-start" src="sound_start.mp3"></audio>
+    <audio id="sfx-rev" src="sound_rev.mp3" loop></audio>
+    <audio id="sfx-brake" src="sound_brake.mp3"></audio>
+    <audio id="sfx-win" src="sound_win.mp3"></audio>
+
+    <script>
+        let names = []; let isRunning = false; let animationFrameId; let isMuted = false;
+        const elName = document.getElementById('display-name'); 
+        const elNeedle = document.getElementById('needle');
+        const btnStart = document.getElementById('btn-start'); 
+        const btnStop = document.getElementById('btn-stop');
+        const flash = document.getElementById('flash-overlay');
+        const countDisplay = document.getElementById('count');
+
+        const sndStart = document.getElementById('sfx-start'); 
+        const sndRev = document.getElementById('sfx-rev');
+        const sndBrake = document.getElementById('sfx-brake'); 
+        const sndWin = document.getElementById('sfx-win');
+        const allSounds = [sndStart, sndRev, sndBrake, sndWin];
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            allSounds.forEach(s => s.muted = isMuted);
+            document.querySelector('.btn-mute').innerText = isMuted ? "🔇" : "🔊";
+        }
+
+        function togglePresentationMode() {
+            document.body.classList.toggle('presentation-mode');
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => console.log(err));
+            } else if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        }
+
+        document.getElementById('name-input').addEventListener('input', updateCount);
+
+        function updateCount() {
+            const rawText = document.getElementById('name-input').value;
+            const list = rawText.split('\n').filter(t => t.trim() !== '');
+            countDisplay.innerText = list.length;
+            names = list;
+        }
+
+        function phase1RevUp() {
+            updateCount(); 
+            if(names.length === 0) return alert("⚠️ รายชื่อหมดแล้ว หรือยังไม่ได้ใส่รายชื่อครับ!");
+
+            isRunning = true;
+            btnStart.style.display = 'none';
+            btnStop.style.display = 'inline-block';
+            elName.style.color = '#fff';
+            elName.classList.add('blur-fast');
+            
+            // Reset Volume for new round
+            allSounds.forEach(s => s.volume = 1.0);
+
+            sndStart.currentTime = 0; sndStart.play();
+            setTimeout(() => { if(isRunning) sndRev.play(); }, 600);
+
+            let lastTime = 0;
+            const revLoop = (timestamp) => {
+                if(!isRunning) return;
+                if (timestamp - lastTime > 30) {
+                    elName.innerText = names[Math.floor(Math.random() * names.length)];
+                    lastTime = timestamp;
+                }
+                const vibration = 120 + Math.sin(timestamp / 20) * 5; 
+                elNeedle.style.transform = `translate(-50%, -100%) rotate(${vibration}deg)`;
+                animationFrameId = requestAnimationFrame(revLoop);
+            };
+            animationFrameId = requestAnimationFrame(revLoop);
+        }
+
+        function phase2Drift() {
+            if(!isRunning) return;
+            cancelAnimationFrame(animationFrameId);
+
+            sndRev.pause(); sndRev.currentTime = 0; sndBrake.play();
+            
+            let startTime = null;
+            let duration = 3000;
+            let startAngle = 120;
+            let endAngle = -120;
+
+            const brakeLoop = (timestamp) => {
+                if (!startTime) startTime = timestamp;
+                const elapsed = timestamp - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const ease = 1 - Math.pow(1 - progress, 3);
+                
+                const currentAngle = startAngle + (endAngle - startAngle) * ease;
+                elNeedle.style.transform = `translate(-50%, -100%) rotate(${currentAngle}deg)`;
+
+                if (Math.random() > ease * 0.8) { 
+                     elName.innerText = names[Math.floor(Math.random() * names.length)];
+                }
+
+                if (progress < 1) {
+                    if(progress > 0.8) elName.classList.remove('blur-fast');
+                    requestAnimationFrame(brakeLoop);
+                } else {
+                    finalizeWinner();
+                }
+            };
+            requestAnimationFrame(brakeLoop);
+        }
+
+        function finalizeWinner() {
+            const winnerIndex = Math.floor(Math.random() * names.length);
+            const winnerName = names[winnerIndex];
+            phase3Finish(winnerName);
+        }
+
+        function phase3Finish(winnerName) {
+            isRunning = false;
+            elName.innerText = winnerName; 
+            elName.style.color = "var(--primary)";
+            elName.classList.remove('blur-fast');
+            elNeedle.style.transform = `translate(-50%, -100%) rotate(-120deg)`;
+            
+            flash.style.animation = "flashAnim 0.5s ease-out";
+            setTimeout(() => { flash.style.animation = ""; }, 500);
+            confetti({ particleCount: 250, spread: 100, origin: { y: 0.7 }, colors: ['#FFCC00', '#FFF'] });
+            
+            // [FIXED] ตัดเสียงอื่นทิ้งทันที
+            sndStart.pause(); sndStart.currentTime = 0;
+            sndRev.pause(); sndRev.currentTime = 0;
+            sndBrake.pause(); sndBrake.currentTime = 0;
+            
+            sndWin.currentTime = 0;
+            sndWin.volume = 1.0;
+            sndWin.play();
+            
+            const div = document.createElement('div'); div.className = 'winner-item'; div.innerHTML = `🏆 <span>${winnerName}</span>`;
+            document.getElementById('history').prepend(div);
+            
+            const initialCount = names.length;
+            names = names.filter(n => n !== winnerName);
+            
+            document.getElementById('name-input').value = names.join('\n');
+            updateCount();
+
+            btnStart.style.display = 'inline-block'; btnStart.innerText = "NEXT RUN"; btnStop.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
